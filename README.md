@@ -102,6 +102,14 @@ tests/              # singular tests (assert_*.sql) + schema tests in yml
 macros/             # generate_schema_name (schema as-is, no prefix/postfix)
 ```
 
+## Data Model & Exploratory Analysis
+
+### Star Schema Diagram
+![ShopFlow Star Schema](docs/star_schema.png)
+
+### Business Analysis Notebook
+For exploratory data analysis, KPI validations, and business queries built on top of the Gold layer marts, see **[docs/Analysis_Notebook.ipynb](docs/Analysis_Notebook.ipynb)**.
+
 ## CI/CD (GitHub Actions)
 
 ### Deploy bundle (DAB) — dev and prod
