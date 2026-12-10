@@ -68,9 +68,10 @@ dbt test
 # If using project profile (profiles.yml in repo with env vars):
 export DATABRICKS_HTTP_PATH="/sql/1.0/warehouses/YOUR_ID"
 export DATABRICKS_TOKEN="dapi..."
+DBT_PROFILES_DIR=. dbt deps
 DBT_PROFILES_DIR=. dbt seed
-DBT_PROFILES_DIR=. dbt run
 DBT_PROFILES_DIR=. dbt snapshot
+DBT_PROFILES_DIR=. dbt run
 DBT_PROFILES_DIR=. dbt test
 ```
 
@@ -119,7 +120,7 @@ Two workflows deploy the **Databricks Asset Bundle** by branch:
 | Branch | Workflow                    | Target | GitHub environment |
 |--------|-----------------------------|--------|---------------------|
 | **dev**  | `.github/workflows/deploy-bundle-dev.yml`  | `dev`  | `dev`  |
-| **main** | `.github/workflows/deploy-bundle.yml`      | `prod` | `prod` |
+| **main** | `.github/workflows/deploy-bundle-prod.yml`      | `prod` | `prod` |
 
 - **Push to `dev`** → validate and deploy to **dev** (`databricks bundle deploy -t dev`). Job and files go to the dev bundle path in the workspace.
 - **Push to `main`** → validate and deploy to **prod** (`databricks bundle deploy -t prod`).
