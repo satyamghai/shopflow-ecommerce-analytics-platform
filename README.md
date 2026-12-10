@@ -1,171 +1,235 @@
-# ShopFlow E-Commerce Analytics Platform
+# ShopFlow – E-Commerce Analytics Platform
 
-End-to-end data pipeline for an e-commerce analytics layer: **orders**, **customers**, **products**, and **order line items**. Built with dbt on Databricks so you can run it locally or deploy via CI/CD.
+An end-to-end e-commerce data engineering project built using **dbt and Databricks**. The platform transforms raw customer, order, product, and order-item data into analytics-ready datasets using a Medallion Architecture.
 
-## What you get
+The project supports local dbt execution and automated Databricks deployment through GitHub Actions and Databricks Asset Bundles.
 
-**Medallion architecture** (no prefix/postfix on schema names):
+## Architecture – Medallion Layers
 
-- **Bronze** (`bronze` schema): Raw data from seed CSVs (customers, orders, order_items, products) loaded into Databricks.
-- **Silver** (`silver` schema): Staging views for orders, order_items, products (1:1 with raw) + intermediate views. Customers have no staging—only `scd_customers` (snapshot from raw) in gold.
-- **Gold** (`gold` schema): Marts — `fct_orders`, `fct_order_items`, `dim_products`; **`scd_customers`** (Type 2 SCD — the only customer table, attributes only, no order-derived fields); and **exposures** (who uses the data).
+The project follows a Bronze, Silver, and Gold architecture using separate schemas in the `workspace` catalog.
 
-**Concepts included :**
-- **Incremental models**: `fct_orders` and `fct_order_items` use `merge` so only new/changed data is processed each run.
-- **Slowly changing dimension (Type 2)**: `scd_customers` snapshot tracks customer history; use `dbt_valid_from` / `dbt_valid_to` for point-in-time queries.
-- **Exposures**: Link gold models to dashboards and consumers (CEO dashboard, product analytics).
-- **Hooks**: `on-run-start` / `on-run-end` in `dbt_project.yml` for run logging.
-- **Tests**: Generic (unique, not_null, relationships, accepted_values) plus singular tests (revenue non-negative, no future dates, positive quantities, valid email, positive product price).
+- **Bronze (`bronze`):** Raw data loaded from CSV seed files for customers, orders, products, and order items.
+- **Silver (`silver`):** Staging views for orders, order items, and products, along with intermediate transformation models. Customer history is managed directly through a dbt snapshot.
+- **Gold (`gold`):** Analytics-ready models, including `fct_orders`, `fct_order_items`, `dim_products`, and `scd_customers`.
 
-Catalog: **workspace**. Workspace: '<your-workspace>.cloud.databricks.com'.
+### Key dbt Concepts Implemented
+
+- **Incremental Models:** `fct_orders` and `fct_order_items` use the `merge` strategy to process new and changed records.
+- **Slowly Changing Dimension (Type 2):** The `scd_customers` snapshot tracks historical customer attribute changes using `dbt_valid_from` and `dbt_valid_to`.
+- **Exposures:** Document downstream consumers such as dashboards and product analytics.
+- **Hooks:** `on-run-start` and `on-run-end` hooks in `dbt_project.yml` support run logging.
+- **Data Quality Tests:** Generic tests (`unique`, `not_null`, `relationships`, `accepted_values`) and singular SQL tests for business rules such as non-negative revenue, valid emails, positive quantities, and product prices.
 
 ## Prerequisites
 
-- **Python 3.12** (recommended; 3.10–3.11 also work; 3.14 is not yet supported by dbt’s dependencies)
-- A Databricks workspace with a **SQL Warehouse** (or all-purpose cluster)
-- Databricks **host**, **HTTP path**, and **token** (or OAuth) for connection
+- Python 3.12 recommended.
+- Databricks workspace with a SQL Warehouse or supported compute.
+- Databricks workspace host, SQL Warehouse HTTP path, and access token (or OAuth credentials).
+- Git.
 
-## Quick start
+## Getting Started
 
-### 1. Clone and install
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/satyamghai/shopflow-ecommerce-analytics-platform.git
+
 cd shopflow-ecommerce-analytics-platform
-python3.12 -m pip install -r requirements.txt
 ```
 
-### 2. Connect to Databricks
-
-**Option A — project profile (recommended):** Create `profiles.yml` in the project (or copy from `profiles.yml.example`) and set:
-
-- `http_path`: from Databricks → SQL Warehouse → Connection details → HTTP path
-- `token`: from User Settings → Developer → Access tokens
-
-Then run with:
+### 2. Install Dependencies
 
 ```bash
-export DATABRICKS_HTTP_PATH="/sql/1.0/warehouses/xxxxx"
-export DATABRICKS_TOKEN="dapi..."
-DBT_PROFILES_DIR=. dbt seed && dbt run && dbt test
+python -m venv venv
 ```
 
-**Option B — user profile:** Copy `profiles.yml.example` to `~/.dbt/profiles.yml` and fill in `http_path` and `token`. Catalog is `workspace`; schema names are `bronze`, `silver`, `gold` (no prefix/postfix).
+Activate the virtual environment and install the requirements:
 
-### 3. Install packages, load seeds, run models and snapshots
+**Windows PowerShell:**
+
+```powershell
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+**macOS/Linux:**
+
+```bash
+source venv/bin/activate
+pip install -r requirements.txt
+```
+
+### 3. Configure Databricks Connection
+
+Copy `profiles.yml.example` to `profiles.yml` in the project directory, or configure your dbt profile in `~/.dbt/profiles.yml`.
+
+Set the following connection details:
+
+- `host`: Your Databricks workspace URL.
+- `http_path`: SQL Warehouse HTTP path.
+- `token`: Databricks access token.
+
+For the project-level profile, configure credentials through environment variables rather than hardcoding secrets.
+
+Example environment variables:
+
+```bash
+export DATABRICKS_HTTP_PATH="/sql/1.0/warehouses/YOUR_WAREHOUSE_ID"
+export DATABRICKS_TOKEN="YOUR_TOKEN"
+```
+
+On Windows PowerShell:
+
+```powershell
+$env:DATABRICKS_HTTP_PATH="/sql/1.0/warehouses/YOUR_WAREHOUSE_ID"
+$env:DATABRICKS_TOKEN="YOUR_TOKEN"
+```
+
+If using the project-level profile, set:
+
+```bash
+DBT_PROFILES_DIR=.
+```
+
+### 4. Install Packages and Run the Pipeline
+
+Run the following commands in sequence:
 
 ```bash
 dbt deps
 dbt seed
-dbt snapshot   # scd_customers from raw (must run before run, as models depend on it)
+dbt snapshot
 dbt run
 dbt test
 ```
 
-### 4. Build and test (full run)
+**Execution order:**
 
-```bash
-# If using project profile (profiles.yml in repo with env vars):
-export DATABRICKS_HTTP_PATH="/sql/1.0/warehouses/YOUR_ID"
-export DATABRICKS_TOKEN="dapi..."
-DBT_PROFILES_DIR=. dbt deps
-DBT_PROFILES_DIR=. dbt seed
-DBT_PROFILES_DIR=. dbt snapshot
-DBT_PROFILES_DIR=. dbt run
-DBT_PROFILES_DIR=. dbt test
-```
+1. `dbt deps` – Installs dbt packages.
+2. `dbt seed` – Loads CSV seed files into the Bronze layer.
+3. `dbt snapshot` – Captures customer records and tracks historical changes.
+4. `dbt run` – Builds staging, intermediate, and Gold models.
+5. `dbt test` – Executes data quality tests.
 
-Or use the helper script (uses Python 3.12, runs seed + run + test):
+If using a project-level profile, prefix the dbt commands with `DBT_PROFILES_DIR=.` (or set the equivalent environment variable in PowerShell).
 
-```bash
-export DATABRICKS_HTTP_PATH="/sql/1.0/warehouses/YOUR_ID"
-export DATABRICKS_TOKEN="dapi..."
-./run.sh
-```
+## Understanding SCD Type 2
 
-### 5. Docs (optional)
+The customer seed contains the current customer records. The dbt snapshot maintains historical versions of customer attributes when changes are detected across snapshot runs.
 
-```bash
-dbt docs generate
-dbt docs serve
-```
+For example:
 
-## Project layout (medallion)
+| Customer | Email | Valid To |
+|---|---|---|
+| cust_001 | Previous email | Historical timestamp |
+| cust_001 | Updated email | NULL |
 
-```
-seeds/              # raw_*.csv → bronze schema
+A `NULL` value in `dbt_valid_to` identifies the current version. Previous versions remain available for historical analysis.
+
+This allows the project to preserve customer history without storing multiple customer versions in the original CSV seed.
+
+## Project Structure
+
+```text
+seeds/                  # Raw CSV seed files
 models/
-  staging/          # silver: stg_* (views)
-  intermediate/     # silver: int_* (views)
-  marts/core/       # gold: fct_orders, fct_order_items (incremental), dim_products, exposures
-snapshots/          # gold: scd_customers (Type 2 SCD — only customer table, attributes only)
-tests/              # singular tests (assert_*.sql) + schema tests in yml
-macros/             # generate_schema_name (schema as-is, no prefix/postfix)
+  staging/              # Silver staging models
+  intermediate/         # Silver intermediate models
+  marts/
+    core/               # Gold analytics models
+snapshots/              # SCD Type 2 customer snapshot
+tests/                  # Generic and singular data tests
+macros/                 # Custom dbt macros
+resources/              # Databricks Asset Bundle job resources
+.github/
+  workflows/            # GitHub Actions deployment workflows
+docs/                   # Documentation and analysis notebook
 ```
 
 ## Data Model & Exploratory Analysis
 
 ### Star Schema Diagram
+
 ![ShopFlow Star Schema](docs/star_schema.png)
 
 ### Business Analysis Notebook
-For exploratory data analysis, KPI validations, and business queries built on top of the Gold layer marts, see **[docs/Analysis_Notebook.ipynb](docs/Analysis_Notebook.ipynb)**.
 
-## CI/CD (GitHub Actions)
+The project also includes a notebook for exploratory data analysis, KPI validation, and business queries using the Gold layer.
 
-### Deploy bundle (DAB) — dev and prod
+See [`docs/Analysis_Notebook.ipynb`](docs/Analysis_Notebook.ipynb).
 
-Two workflows deploy the **Databricks Asset Bundle** by branch:
+## CI/CD – GitHub Actions
 
-| Branch | Workflow                    | Target | GitHub environment |
-|--------|-----------------------------|--------|---------------------|
-| **dev**  | `.github/workflows/deploy-bundle-dev.yml`  | `dev`  | `dev`  |
-| **main** | `.github/workflows/deploy-bundle-prod.yml`      | `prod` | `prod` |
+GitHub Actions automates Databricks Asset Bundle deployment based on the branch receiving the push.
 
-- **Push to `dev`** → validate and deploy to **dev** (`databricks bundle deploy -t dev`). Job and files go to the dev bundle path in the workspace.
-- **Push to `main`** → validate and deploy to **prod** (`databricks bundle deploy -t prod`).
+| Branch | Workflow | Target |
+|---|---|---|
+| `dev` | `deploy-bundle-dev.yml` | `dev` |
+| `main` | `deploy-bundle-prod.yml` | `prod` |
 
-**Required GitHub secrets** (per environment or repo): `DATABRICKS_HOST`, `DATABRICKS_TOKEN`. Configure in **Settings → Secrets and variables → Actions** (repo-level) or per **Environment** (dev / prod) if you use different workspaces or tokens.
+### Deployment Flow
 
-**Local deploy:**
+- A push to `dev` triggers the development deployment workflow.
+- A push or merge to `main` triggers the production deployment workflow.
+- Each workflow validates and deploys the Databricks Asset Bundle to its configured target.
 
-```bash
-export DATABRICKS_HOST="https://your-workspace.cloud.databricks.com"
-export DATABRICKS_TOKEN="dapi..."
-databricks bundle deploy -t dev    # or -t prod
-```
+### Required GitHub Secrets
 
-Override `warehouse_id`, `catalog`, or `dbt_schema` in `databricks.yml` or via `--var` if needed.
+Configure these secrets under **GitHub → Settings → Secrets and variables → Actions**:
 
-### dbt CI workflow (optional)
+| Secret | Purpose |
+|---|---|
+| `DATABRICKS_HOST` | Databricks workspace URL |
+| `DATABRICKS_TOKEN` | Authentication token |
 
-If you add a workflow (e.g. `.github/workflows/dbt.yml`) that runs dbt on PRs, use these secrets as needed:
+Use separate GitHub environments for development and production credentials if required.
 
-| Secret                 | Description              |
-|------------------------|--------------------------|
-| `DATABRICKS_HTTP_PATH` | SQL Warehouse HTTP path  |
-| `DBT_SCHEMA`           | Schema for CI runs       |
-| `DATABRICKS_CATALOG`   | Unity Catalog name       |
+## Databricks Asset Bundles (DAB)
 
+The project uses Databricks Asset Bundles to define and deploy the pipeline job.
 
-**Production tip:** When raw data comes from a lake or warehouse instead of seeds, define **sources** in YAML and set **source freshness** so dbt can alert when data stops landing.
+Key configuration files:
 
-## Databricks workflow (DAB + native dbt task)
+- **`databricks.yml`** – Defines the bundle, variables, and deployment targets.
+- **`resources/dbt_shopflow_job.yml`** – Defines the Databricks job and its dbt task.
 
-The pipeline is defined as a **Databricks Asset Bundle** so job and resources deploy from the repo.
-
-- **`databricks.yml`** — bundle root: bundle name, variables (`warehouse_id`, `catalog`, `dbt_schema`), and target `prod`.
-- **`resources/dbt_shopflow_job.yml`** — job `dbtXdatabricks_shopflow` with one **dbt task** (serverless): `project_directory` = deployed bundle root, schema `bronze`, catalog `workspace`, commands `dbt deps`, `dbt seed`, `dbt snapshot`, `dbt run`, `dbt test`, and environment `dbt-default` (dbt-databricks ≥1.0, &lt;2.0).
-
-**Push to `dev`** or **merge to `main`** runs the corresponding deploy workflow, which syncs the repo and deploys/updates the job. Run the job from the Databricks Jobs UI or:
+The dbt task is configured to execute the pipeline commands:
 
 ```bash
-export DATABRICKS_HOST="https://your-workspace.cloud.databricks.com"
-databricks bundle run dbtXdatabricks_shopflow -t dev   # or -t prod
+dbt deps
+dbt seed
+dbt snapshot
+dbt run
+dbt test
 ```
 
-Legacy **`databricks/job_dbt_pipeline.json`** is kept for reference; the canonical definition is the bundle in `resources/`.
+The deployed job can be managed and executed through the Databricks Jobs interface.
+
+To deploy locally, configure your Databricks host and token, then run:
+
+```bash
+databricks bundle deploy -t dev
+```
+
+For production deployment:
+
+```bash
+databricks bundle deploy -t prod
+```
+
+To run the deployed development job:
+
+```bash
+databricks bundle run dbtXdatabricks_shopflow -t dev
+```
+
+## Future Improvements
+
+- Integrate production data sources instead of CSV seeds.
+- Configure source freshness checks.
+- Add automated dbt CI testing for pull requests.
+- Extend business dashboards and analytics.
 
 ## License
 
-See [LICENSE](LICENSE).
+See the [LICENSE](LICENSE) file.
