@@ -17,7 +17,7 @@ End-to-end data pipeline for an e-commerce analytics layer: **orders**, **custom
 - **Hooks**: `on-run-start` / `on-run-end` in `dbt_project.yml` for run logging.
 - **Tests**: Generic (unique, not_null, relationships, accepted_values) plus singular tests (revenue non-negative, no future dates, positive quantities, valid email, positive product price).
 
-Catalog: **workspace**. Workspace: `dbc-e102c12f-6b06.cloud.databricks.com`.
+Catalog: **workspace**. Workspace: '<your-workspace>.cloud.databricks.com'.
 
 ## Prerequisites
 
