@@ -1,4 +1,4 @@
-# Job-Ready dbt + Databricks E-Commerce Project [2026]
+# ShopFlow E-Commerce Analytics Platform
 
 End-to-end data pipeline for an e-commerce analytics layer: **orders**, **customers**, **products**, and **order line items**. Built with dbt on Databricks so you can run it locally or deploy via CI/CD.
 
@@ -10,14 +10,14 @@ End-to-end data pipeline for an e-commerce analytics layer: **orders**, **custom
 - **Silver** (`silver` schema): Staging views for orders, order_items, products (1:1 with raw) + intermediate views. Customers have no staging—only `scd_customers` (snapshot from raw) in gold.
 - **Gold** (`gold` schema): Marts — `fct_orders`, `fct_order_items`, `dim_products`; **`scd_customers`** (Type 2 SCD — the only customer table, attributes only, no order-derived fields); and **exposures** (who uses the data).
 
-**Concepts included (beginner-friendly):**
+**Concepts included :**
 - **Incremental models**: `fct_orders` and `fct_order_items` use `merge` so only new/changed data is processed each run.
 - **Slowly changing dimension (Type 2)**: `scd_customers` snapshot tracks customer history; use `dbt_valid_from` / `dbt_valid_to` for point-in-time queries.
 - **Exposures**: Link gold models to dashboards and consumers (CEO dashboard, product analytics).
 - **Hooks**: `on-run-start` / `on-run-end` in `dbt_project.yml` for run logging.
 - **Tests**: Generic (unique, not_null, relationships, accepted_values) plus singular tests (revenue non-negative, no future dates, positive quantities, valid email, positive product price).
 
-Catalog: **workspace**. Workspace: `dbc-aef35066-afa2.cloud.databricks.com`.
+Catalog: **workspace**. Workspace: `dbc-e102c12f-6b06.cloud.databricks.com`.
 
 ## Prerequisites
 
@@ -30,8 +30,8 @@ Catalog: **workspace**. Workspace: `dbc-aef35066-afa2.cloud.databricks.com`.
 ### 1. Clone and install
 
 ```bash
-git clone <your-repo-url>
-cd job-ready-dbt-databricks-data-engineering-project
+git clone https://github.com/satyamghai/shopflow-ecommerce-analytics-platform.git
+cd shopflow-ecommerce-analytics-platform
 python3.12 -m pip install -r requirements.txt
 ```
 
